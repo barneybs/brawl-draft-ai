@@ -1,0 +1,9 @@
+{
+  "name": "BRAWL DRAFT AI",
+  "short_name": "BRAWL DRAFT",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101522",
+  "theme_color": "#111827",
+  "description": "Помощник по выбору драфта Brawl Stars"
+}
