@@ -1,0 +1,9 @@
+{
+  "name": "BRAWL DRAFT AI",
+  "short_name": "BRAWL DRAFT",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1220",
+  "theme_color": "#101522",
+  "orientation": "portrait"
+}

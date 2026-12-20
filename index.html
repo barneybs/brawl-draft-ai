@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<link rel="manifest" href="manifest.webmanifest">
+<title>BRAWL DRAFT AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1220;--panel:#171f30;--panel2:#202b40;--line:#303d55;--text:#f3f6fc;--muted:#a9b5c9;--accent:#8ee3b0;--blue:#8ebcff;--warn:#ffd27d}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#121b2c,#0d1220 36%);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 14px calc(28px + env(safe-area-inset-bottom))}
+header{padding:18px 2px 14px;display:flex;justify-content:space-between;align-items:center}h1{font-size:21px;margin:0;letter-spacing:.3px}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 8px;color:var(--muted)}.sub{font-size:12px;color:var(--muted);margin-top:4px}.pill{font-size:11px;padding:5px 9px;border-radius:20px;background:#233b35;color:var(--accent);border:1px solid #345b4a}
+nav{display:flex;gap:7px;overflow:auto;padding:3px 0 14px}nav button{white-space:nowrap;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:12px;padding:10px 12px;font-size:13px}nav button.active{background:#294238;color:var(--accent);border-color:#47765d}
+section{display:none}section.active{display:block}.card{background:linear-gradient(145deg,var(--panel),#141c2b);border:1px solid var(--line);border-radius:17px;padding:14px;margin:0 0 12px;box-shadow:0 8px 24px #0002}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}select,input{width:100%;background:#0e1625;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px;font-size:14px;outline:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.slot{background:#111a2a;border:1px solid var(--line);border-radius:13px;padding:9px;min-width:0}.slot strong{font-size:12px;display:block;margin-bottom:4px}.slot select{padding:9px 5px;font-size:12px}.slot label{font-size:10px;margin:7px 0 3px}
+button.primary{width:100%;border:0;border-radius:13px;background:linear-gradient(90deg,#8ee3b0,#8ebcff);color:#101522;font-weight:800;padding:14px;font-size:15px;margin-top:8px}
+button.secondary{border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--text);padding:10px 12px}
+.note{font-size:12px;color:var(--muted);line-height:1.45}.warn{color:var(--warn)}.result{border-left:3px solid var(--accent);padding:10px 12px;background:#1a2a2a;border-radius:0 12px 12px 0;margin:9px 0}.score{font-size:28px;font-weight:800;color:var(--accent)}.tag{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:4px 8px;margin:3px 3px 0 0;font-size:11px;color:var(--blue)}
+footer{color:#748199;font-size:11px;text-align:center;padding:12px 4px}.hidden{display:none}
+@media(max-width:370px){.slots{grid-template-columns:1fr}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div><h1>⚡ BRAWL DRAFT AI</h1><div class="sub">Помощник по выбору и тактике</div></div><span class="pill">TEST v0.2</span></header>
+<nav>
+<button class="active" data-tab="draft">Драфт</button><button data-tab="account">Мои бойцы</button><button data-tab="guide">Как работает</button>
+</nav>
+<section id="draft" class="active">
+<div class="card">
+<h2>1. Карта и режим</h2>
+<div class="grid"><div><label>Режим</label><select id="mode"></select></div><div><label>Карта</label><select id="map"></select></div></div>
+<p class="note warn">В прототипе показан небольшой демонстрационный набор карт. Это не подтверждённый актуальный пул Ranked.</p>
+</div>
+<div class="card">
+<h2>2. Союзники</h2><p class="note">Укажи бойцов и известную комплектацию. Если не знаешь выбор, оставь «Неизвестно».</p>
+<div id="allies" class="slots"></div>
+</div>
+<div class="card">
+<h2>3. Противники</h2><p class="note">Укажи уже выбранных врагов. Комплектацию можно оставить неизвестной.</p>
+<div id="enemies" class="slots"></div>
+</div>
+<div class="card">
+<h2>4. Твой выбор</h2>
+<label>Доступные тебе бойцы</label><div id="roster"></div>
+<label>Уровень силы (если одинаковый, оставь 11)</label><input id="power" type="number" min="1" max="11" value="11">
+<button class="primary" id="analyze">АНАЛИЗИРОВАТЬ ДРАФТ</button>
+</div>
+<div id="output" class="card hidden" aria-live="polite"></div>
+</section>
+<section id="account">
+<div class="card"><h2>Мой игровой аккаунт</h2>
+<label>Игровой тег (не пароль Supercell ID)</label><input id="tagInput" placeholder="#ABC123">
+<p class="note">В этой тестовой версии тег сохраняется только на устройстве. Синхронизация через официальный API пока не подключена.</p>
+<h2 style="margin-top:18px">Мой пул бойцов</h2><p class="note">Отметь бойцов, которыми можешь играть. В следующих версиях здесь появятся уровни, гаджеты и автоматическая синхронизация.</p>
+<div id="accountRoster"></div><button class="secondary" id="saveAccount" style="width:100%;margin-top:12px">Сохранить</button><p id="saved" class="note"></p>
+</div>
+</section>
+<section id="guide">
+<div class="card"><h2>Что умеет эта версия</h2>
+<ul class="note" style="padding-left:18px;line-height:1.7">
+<li>Выбор демонстрационных карт и режимов.</li><li>Ручной ввод союзников, врагов и их гаджетов/пассивок.</li><li>Выбор доступных тебе бойцов.</li><li>Предварительное ранжирование по ролям, карте, угрозам и пробелам команды.</li><li>Черновой план игры и рекомендации по комплектации.</li>
+</ul>
+<h3>Что пока не подключено</h3><p class="note">Актуальная мета, полный пул карт, реальные данные профессиональных турниров, проверенная статистика контрпиков, официальный Supercell API, сервер обновлений и распознавание скриншотов. Результат сейчас демонстрационный, а не гарантированно лучший пик.</p>
+</div>
+<div class="card"><h2>Установка на главный экран iPhone</h2><p class="note">Сначала папку приложения нужно разместить на HTTPS-хостинге. После открытия ссылки в Safari нажми «Поделиться» → «На экран Домой». Сам архив не устанавливается как обычное приложение напрямую. Service Worker позволит кэшировать интерфейс для офлайн-запуска после первой загрузки.</p></div>
+</section>
+<footer>Локальный прототип. Данные и оценки условные, не являются актуальной игровой статистикой.</footer>
+<script>
+const data={
+ modes:["Захват кристаллов","Ограбление","Награда","Броулбол","Горячая зона","Нокаут"],
+ maps:[
+ ["Захват кристаллов","Hard Rock Mine","Контроль центра, смешанные дистанции"],
+ ["Ограбление","Bridge Too Far","Дальняя дистанция, линии прострела"],
+ ["Награда","Shooting Star","Открытая карта, дальний бой"],
+ ["Броулбол","Sneaky Fields","Кусты, давление и проходы"],
+ ["Горячая зона","Dueling Beetles","Контроль зон и узких проходов"],
+ ["Нокаут","Out in the Open","Открытые линии и дальний бой"]
+ ],
+ brawlers:{
+ "Bea":{role:"Дальний урон",tags:["дальний бой","контроль"],anti:["Edgar"],defense:1,range:3},
+ "Piper":{role:"Снайпер",tags:["дальний бой"],anti:["Edgar"],defense:0,range:3},
+ "Edgar":{role:"Убийца",tags:["сближение","добивание"],anti:["Piper"],defense:0,range:0},
+ "Sandy":{role:"Контроль",tags:["поддержка","зона"],anti:["Edgar"],defense:2,range:1},
+ "Colt":{role:"Урон",tags:["разрушение","дальний бой"],anti:["Sandy"],defense:0,range:3},
+ "Jacky":{role:"Танк",tags:["давление","ближний бой"],anti:["Piper"],defense:1,range:0},
+ "Gene":{role:"Поддержка",tags:["контроль","поддержка"],anti:["Edgar"],defense:1,range:2},
+ "Max":{role:"Поддержка",tags:["мобильность","давление"],anti:["Piper"],defense:1,range:2}
+ },
+ gadgets:["Неизвестно","Защитный/отталкивающий","Контроль/замедление","Мобильность","Урон/добивание","Другое"],
+ passives:["Неизвестно","Защита/выживание","Усиление урона","Контроль/поддержка","Мобильность","Другое"]
+};
+const modesEl=document.querySelector("#mode"),mapEl=document.querySelector("#map");
+data.modes.forEach(x=>modesEl.add(new Option(x,x)));
+function fillMaps(){mapEl.innerHTML="";data.maps.filter(m=>m[0]===modesEl.value).forEach(m=>mapEl.add(new Option(m[1],m[1])));if(!mapEl.options.length)data.maps.forEach(m=>mapEl.add(new Option(m[1],m[1])))}
+modesEl.addEventListener("change",fillMaps);fillMaps();
+const names=Object.keys(data.brawlers), unknown="Неизвестно";
+function makeSlot(container,kind,i){
+ const div=document.createElement("div");div.className="slot";
+ div.innerHTML=`<strong>${kind==="ally"?"Союзник":"Враг"} ${i+1}</strong><select class="fighter"><option value="">Не выбран</option>${names.map(n=>`<option>${n}</option>`).join("")}</select><label>Гаджет</label><select class="gadget">${data.gadgets.map(x=>`<option>${x}</option>`).join("")}</select><label>Пассивка</label><select class="passive">${data.passives.map(x=>`<option>${x}</option>`).join("")}</select>`;
+ container.appendChild(div);
+}
+for(let i=0;i<3;i++){makeSlot(document.querySelector("#allies"),"ally",i);makeSlot(document.querySelector("#enemies"),"enemy",i)}
+function rosterChecks(target,selected){target.innerHTML=names.map(n=>`<label style="display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px"><input type="checkbox" value="${n}" ${selected.includes(n)?"checked":""} style="width:auto;accent-color:#8ee3b0"> ${n}</label>`).join("")}
+let defaultRoster=names.slice();
+rosterChecks(document.querySelector("#roster"),defaultRoster);rosterChecks(document.querySelector("#accountRoster"),defaultRoster);
+function getSlots(id){return [...document.querySelectorAll(`#${id} .slot`)].map(s=>({name:s.querySelector(".fighter").value,gadget:s.querySelector(".gadget").value,passive:s.querySelector(".passive").value})).filter(x=>x.name)}
+function getChecked(id){return [...document.querySelectorAll(`#${id} input:checked`)].map(x=>x.value)}
+document.querySelector("#analyze").onclick=()=>{
+ const allies=getSlots("allies"),enemies=getSlots("enemies"),available=getChecked("roster");
+ const map=data.maps.find(x=>x[1]===mapEl.value)||data.maps[0];
+ if(!available.length){alert("Отметь хотя бы одного доступного бойца.");return}
+ const enemyNames=enemies.map(x=>x.name),allyNames=allies.map(x=>x.name);
+ const enemyAssassin=enemies.some(x=>["Edgar"].includes(x.name));
+ const allyProtection=allies.some(x=>x.gadget==="Защитный/отталкивающий"||x.passive==="Защита/выживание"||data.brawlers[x.name]?.defense>=2);
+ const scored=available.map(n=>{
+  const b=data.brawlers[n];let score=5;let reasons=[];
+  if(map[2].includes("дальний")&&b.range>=2){score+=2;reasons.push("подходит для открытых линий карты")}
+  if(map[2].includes("кусты")&&b.tags.includes("контроль")){score+=1.5;reasons.push("помогает контролировать кусты и проходы")}
+  if(enemyNames.some(e=>b.anti.includes(e))){score+=2.5;reasons.push("имеет условное преимущество против выбранного врага")}
+  if(enemyAssassin&&!allyProtection&&b.defense>=1){score+=3;reasons.push("частично закрывает нехватку защиты от убийцы")}
+  if(allyNames.includes(n)){score-=4;reasons.push("уже выбран союзником")}
+  if(allyNames.some(a=>data.brawlers[a]?.tags.includes("дальний бой"))&&b.tags.includes("контроль")){score+=1;reasons.push("добавляет контроль к дальнобойному составу")}
+  return {name:n,score,reasons,role:b.role};
+ }).sort((a,b)=>b.score-a.score);
+ const best=scored[0],counter=enemyAssassin&&!allyProtection;
+ const setup=counter?"Приоритетно ищи защитный/отталкивающий гаджет или средство сорвать сближение.": "Выбирай гаджет под главную задачу карты: контроль пространства, выживание или давление.";
+ const out=document.querySelector("#output");out.classList.remove("hidden");
+ out.innerHTML=`<h2>Результат анализа</h2><div class="result"><div class="sub">Предварительный лучший пик</div><div style="font-size:24px;font-weight:800">${best.name}</div><div class="score">${best.score.toFixed(1)} / 13</div><div class="sub">${best.role}</div></div><h3>Почему выбран этот боец</h3>${best.reasons.length?best.reasons.map(r=>`<span class="tag">${r}</span>`).join(""):"<p class='note'>По демонстрационным правилам явных преимуществ не найдено.</p>"}<h3 style="margin-top:15px">Комплектация</h3><p class="note">${setup} Пассивку и снаряжение нужно выбирать по подтверждённой базе для конкретного бойца и карты; в этой версии такие данные не подключены.</p><h3>План игры</h3><ul class="note" style="padding-left:18px;line-height:1.65"><li>Играй от сильных сторон выбранного бойца и не отдавай ключевую позицию без причины.</li><li>${counter?"Сохраняй дистанцию от вражеского убийцы, отслеживай его перемещения и не трать защитную способность заранее.":"Согласуй давление с союзниками и не оставляй команду без контроля ключевой зоны."}</li><li>Поддерживай союзников: используй контроль и урон по одной цели, а не разрозненные атаки.</li><li>Пересматривай позицию после изменения контроля карты.</li></ul><p class="note warn">Важно: это эвристическая демонстрация на условных характеристиках, а не достоверный прогноз победы. Не используй её как подтверждённую мету.</p>`;
+ out.scrollIntoView({behavior:"smooth",block:"start"});
+};
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("section").forEach(s=>s.classList.toggle("active",s.id===b.dataset.tab))});
+document.querySelector("#saveAccount").onclick=()=>{localStorage.setItem("brawlTag",document.querySelector("#tagInput").value);localStorage.setItem("brawlRoster",JSON.stringify(getChecked("accountRoster")));document.querySelector("#saved").textContent="Сохранено на этом устройстве."};
+document.querySelector("#tagInput").value=localStorage.getItem("brawlTag")||"";
+const savedRoster=JSON.parse(localStorage.getItem("brawlRoster")||"null");if(savedRoster){rosterChecks(document.querySelector("#accountRoster"),savedRoster);rosterChecks(document.querySelector("#roster"),savedRoster)}
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
+</body></html>
